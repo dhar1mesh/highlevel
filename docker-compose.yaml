@@ -1,0 +1,157 @@
+  version: "3.9"
+
+  services:
+    # -------------------------
+    # PostgreSQL
+    # -------------------------
+    postgres:
+      image: postgres:15
+      container_name: postgres
+      restart: unless-stopped
+      environment:
+        POSTGRES_USER: admin
+        POSTGRES_PASSWORD: admin
+        POSTGRES_DB: postgres
+      ports:
+        - "5432:5432"
+      volumes:
+        - postgres_data:/var/lib/postgresql/data
+      networks:
+        - backend
+
+    pgadmin:
+      image: dpage/pgadmin4
+      container_name: pgadmin
+      restart: unless-stopped
+      environment:
+        PGADMIN_DEFAULT_EMAIL: admin@example.com
+        PGADMIN_DEFAULT_PASSWORD: admin
+      ports:
+        - "5050:80"
+      depends_on:
+        - postgres
+      networks:
+        - backend
+
+    # -------------------------
+    # Redis
+    # -------------------------
+    redis:
+      image: redis:7
+      container_name: redis
+      restart: unless-stopped
+      ports:
+        - "6379:6379"
+      volumes:
+        - redis_data:/data
+      networks:
+        - backend
+
+    redisinsight:
+      image: redis/redisinsight:latest
+      container_name: redisinsight
+      restart: unless-stopped
+      ports:
+        - "5540:5540"
+      depends_on:
+        - redis
+      networks:
+        - backend
+
+    # -------------------------
+    # ScyllaDB
+    # -------------------------
+    scylladb:
+      image: scylladb/scylla:5.4
+      container_name: scylladb
+      restart: unless-stopped
+      ports:
+        - "9042:9042"
+        - "9160:9160"
+      volumes:
+        - scylla_data:/var/lib/scylla
+      networks:
+        - backend
+
+    # -------------------------
+    # Kafka (KRaft mode)
+    # -------------------------
+    kafka:
+      image: apache/kafka:3.7.0
+      container_name: kafka
+      restart: unless-stopped
+      ports:
+        - "9092:9092"
+      environment:
+        KAFKA_NODE_ID: 1
+        KAFKA_PROCESS_ROLES: broker,controller
+        KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+
+        KAFKA_LISTENERS: INTERNAL://:29092,EXTERNAL://:9092,CONTROLLER://:9093
+        KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092,EXTERNAL://localhost:9092
+        KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+        KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+        KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+
+        KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+        KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+        KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      volumes:
+        - kafka_data:/var/lib/kafka/data
+      networks:
+        - backend
+
+    kafka-ui:
+      image: provectuslabs/kafka-ui:latest
+      container_name: kafka-ui
+      restart: unless-stopped
+      depends_on:
+        - kafka
+      ports:
+        - "8080:8080"
+      environment:
+        KAFKA_CLUSTERS_0_NAME: local
+        KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
+      networks:
+        - backend
+
+    # -------------------------
+    # Elasticsearch
+    # -------------------------
+    elasticsearch:
+      image: docker.elastic.co/elasticsearch/elasticsearch:8.12.0
+      container_name: elasticsearch
+      restart: unless-stopped
+      environment:
+        - discovery.type=single-node
+        - xpack.security.enabled=false
+        - ES_JAVA_OPTS=-Xms512m -Xmx512m
+      ports:
+        - "9200:9200"
+      volumes:
+        - elastic_data:/usr/share/elasticsearch/data
+      networks:
+        - backend
+
+    kibana:
+      image: docker.elastic.co/kibana/kibana:8.12.0
+      container_name: kibana
+      restart: unless-stopped
+      ports:
+        - "5601:5601"
+      environment:
+        - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+      depends_on:
+        - elasticsearch
+      networks:
+        - backend
+
+  networks:
+    backend:
+
+  volumes:
+    postgres_data:
+    redis_data:
+    scylla_data:
+    kafka_data:
+    elastic_data:

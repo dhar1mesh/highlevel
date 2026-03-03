@@ -1,0 +1,1 @@
+export const EVENT_REDIS_LOCK_KEY = "lock:event:%s";
